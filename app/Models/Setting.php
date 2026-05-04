@@ -23,6 +23,7 @@ class Setting extends Model
     const KEY_WHATSAPP_NUMBER = 'whatsapp_number';
     const KEY_DELIVERY_ENABLED = 'delivery_enabled';
     const KEY_WARUNG_NAME = 'warung_name';
+    const KEY_STORE_ADDRESS = 'store_address';
 
     /**
      * Get a setting value by key

@@ -158,7 +158,7 @@
 
     <!-- Bottom Navigation -->
     <nav class="sticky bottom-0 z-20 bg-surface border-t border-border safe-area-inset-bottom">
-        <div class="grid grid-cols-3 gap-1 p-2">
+        <div class="grid grid-cols-4 gap-1 p-2">
             <a href="{{ route('home') }}" class="flex flex-col items-center py-2 px-4 rounded-lg {{ request()->routeIs('home') ? 'text-primary bg-primary/10' : 'text-text-secondary hover:bg-background' }}">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
@@ -182,6 +182,12 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                 </svg>
                 <span class="text-xs mt-1 font-medium">Pesanan</span>
+            </a>
+            <a href="{{ route('info.index') }}" class="flex flex-col items-center py-2 px-4 rounded-lg {{ request()->routeIs('info.*') ? 'text-primary bg-primary/10' : 'text-text-secondary hover:bg-background' }}">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span class="text-xs mt-1 font-medium">Info</span>
             </a>
         </div>
     </nav>
@@ -269,6 +275,7 @@
 @endif
 
     <x-unit-picker-modal />
+    <x-product-description-modal />
     @stack('scripts')
 </body>
 </html>
