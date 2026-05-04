@@ -26,6 +26,7 @@ class Item extends Model
         'is_active',
         'has_units',
         'base_unit',
+        'description',
     ];
 
     protected $casts = [
