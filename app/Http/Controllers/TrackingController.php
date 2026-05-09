@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Setting;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -19,7 +20,7 @@ class TrackingController extends Controller
     }
 
     /**
-     * Search order by code
+     * Search order or transaction by code
      */
     public function search(Request $request)
     {
@@ -28,6 +29,20 @@ class TrackingController extends Controller
         ]);
 
         $code = strtoupper(trim($request->code));
+
+        if (str_starts_with($code, 'TRX-')) {
+            $transaction = Transaction::where('code', $code)->first();
+
+            if (!$transaction) {
+                return back()
+                    ->with('error', "Transaksi dengan kode {$code} tidak ditemukan")
+                    ->with('searched_code', $code)
+                    ->withInput();
+            }
+
+            return redirect()->route('tracking.show', $transaction->code);
+        }
+
         $order = Order::where('code', $code)->first();
 
         if (!$order) {
@@ -41,10 +56,20 @@ class TrackingController extends Controller
     }
 
     /**
-     * Display order tracking
+     * Display order or transaction tracking
      */
     public function show(string $code)
     {
+        if (str_starts_with($code, 'TRX-')) {
+            $transaction = Transaction::where('code', $code)
+                ->with(['transactionItems.item', 'transactionItems.unit'])
+                ->firstOrFail();
+
+            return view('tracking.show-transaction', [
+                'transaction' => $transaction,
+            ]);
+        }
+
         $order = Order::where('code', $code)
             ->with(['orderItems.item'])
             ->firstOrFail();
@@ -63,6 +88,19 @@ class TrackingController extends Controller
      */
     public function status(string $code): JsonResponse
     {
+        if (str_starts_with($code, 'TRX-')) {
+            $transaction = Transaction::where('code', $code)->first();
+
+            if (!$transaction) {
+                return response()->json(['error' => 'not_found'], 404);
+            }
+
+            return response()->json([
+                'status' => 'completed',
+                'status_label' => 'Selesai',
+            ]);
+        }
+
         $order = Order::where('code', $code)->first();
 
         if (!$order) {
@@ -78,10 +116,26 @@ class TrackingController extends Controller
     }
 
     /**
-     * Download invoice PDF for a paid/completed order
+     * Download invoice PDF for an order or transaction
      */
     public function downloadInvoice(string $code)
     {
+        $warungName = Setting::getWarungName();
+
+        if (str_starts_with($code, 'TRX-')) {
+            $transaction = Transaction::where('code', $code)
+                ->with(['transactionItems.item', 'transactionItems.unit'])
+                ->first();
+
+            if (!$transaction) {
+                abort(404);
+            }
+
+            $pdf = Pdf::loadView('invoice.transaction-pdf', compact('transaction', 'warungName'));
+
+            return $pdf->download("Invoice-{$transaction->code}.pdf");
+        }
+
         $order = Order::where('code', $code)
             ->with(['orderItems.item'])
             ->first();
@@ -95,8 +149,6 @@ class TrackingController extends Controller
         if (!in_array($order->status, $downloadableStatuses)) {
             return back()->with('error', 'Invoice belum tersedia. Pesanan belum dibayar.');
         }
-
-        $warungName = Setting::getWarungName();
 
         $pdf = Pdf::loadView('invoice.pdf', compact('order', 'warungName'));
 
