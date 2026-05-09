@@ -11,7 +11,7 @@
             </svg>
         </div>
         <h1 class="text-2xl font-bold mb-2">Lacak Pesanan</h1>
-        <p class="text-text-secondary">Masukkan kode pesanan untuk melihat status terkini</p>
+        <p class="text-text-secondary">Masukkan kode pesanan atau transaksi kasir untuk melihat detail</p>
     </div>
 
     {{-- Error Message --}}
@@ -36,7 +36,7 @@
                 type="text"
                 name="code"
                 id="code"
-                placeholder="Contoh: WRG-20260115-0001"
+                placeholder="Contoh: WRG-20260115-0001 atau TRX-20260115-0001"
                 value="{{ old('code', session('searched_code', '')) }}"
                 class="input-field font-mono @error('code') border-error @enderror"
                 required
@@ -46,7 +46,8 @@
                 <p class="text-error text-xs mt-1">{{ $message }}</p>
             @enderror
             <p class="text-text-tertiary text-xs mt-2">
-                Format kode: <span class="font-mono font-medium">WRG-YYYYMMDD-XXXX</span>
+                Format: <span class="font-mono font-medium">WRG-YYYYMMDD-XXXX</span> (pesanan online)
+                atau <span class="font-mono font-medium">TRX-YYYYMMDD-XXXX</span> (transaksi kasir)
             </p>
         </div>
 
