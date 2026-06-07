@@ -36,7 +36,7 @@
             <!-- Cart Items -->
             <div class="space-y-4">
                 <template x-for="(item, index) in cartItems" :key="item.id">
-                    <div class="card flex gap-4 transition-all duration-300" :id="'item-' + item.id">
+                    <div class="card flex gap-3 sm:gap-4 transition-all duration-300" :id="'item-' + item.id">
                         <!-- Image -->
                         <div class="w-20 h-20 bg-background rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0 relative">
                              <template x-if="item.image_url">
@@ -47,24 +47,32 @@
                              </template>
                         </div>
 
-                        <!-- Content -->
-                        <div class="flex-1 flex flex-col justify-between">
-                            <div>
-                                <h3 class="font-medium text-lg" x-text="item.name"></h3>
-                                <p class="text-primary font-semibold" x-text="formatRupiah(item.price)"></p>
+                        <!-- Content (min-w-0 so children can shrink/truncate instead of overflowing) -->
+                        <div class="flex-1 min-w-0 flex flex-col gap-2">
+                            <!-- Top row: name + unit price | subtotal -->
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="font-medium text-base sm:text-lg truncate" x-text="item.name"></h3>
+                                    <p class="text-primary font-semibold text-sm" x-text="formatRupiah(item.price)"></p>
+                                </div>
+                                <span
+                                    class="font-bold text-base sm:text-lg whitespace-nowrap flex-shrink-0"
+                                    x-text="formatRupiah(item.price * item.quantity)"
+                                ></span>
                             </div>
-                            
-                            <div class="flex items-center justify-between mt-3">
+
+                            <!-- Bottom row: quantity control + hapus (wraps gracefully on very narrow screens) -->
+                            <div class="flex items-center justify-between flex-wrap gap-2 mt-1">
                                 <!-- Quantity Control -->
                                 <div class="flex items-center gap-1 bg-background rounded-lg p-1 border border-border w-fit">
-                                    <button 
-                                        @click="changeQuantity(item, -1)" 
+                                    <button
+                                        @click="changeQuantity(item, -1)"
                                         class="w-8 h-8 rounded-md hover:bg-gray-200 flex items-center justify-center text-lg font-bold transition-colors disabled:opacity-50"
                                         :disabled="item.loading || item.quantity <= 1"
                                     >-</button>
-                                    
-                                    <input 
-                                        type="number" 
+
+                                    <input
+                                        type="number"
                                         x-model.number="item.quantity"
                                         @input="handleInput(item)"
                                         @input.debounce.500ms="saveQuantity(item)"
@@ -74,17 +82,17 @@
                                         :max="item.stock_max"
                                         :disabled="item.loading"
                                     >
-                                    
-                                    <button 
-                                        @click="changeQuantity(item, 1)" 
+
+                                    <button
+                                        @click="changeQuantity(item, 1)"
                                         class="w-8 h-8 rounded-md hover:bg-gray-200 flex items-center justify-center text-lg font-bold transition-colors disabled:opacity-50"
                                         :disabled="item.loading || (item.stock_max && item.quantity >= item.stock_max)"
                                     >+</button>
                                 </div>
 
                                 <!-- Remove -->
-                                <button 
-                                    @click="confirmDelete(item)" 
+                                <button
+                                    @click="confirmDelete(item)"
                                     class="text-error hover:text-red-700 text-sm font-medium flex items-center gap-1 transition-colors"
                                     :disabled="item.loading"
                                 >
@@ -92,11 +100,6 @@
                                     Hapus
                                 </button>
                             </div>
-                        </div>
-
-                        <!-- Subtotal -->
-                        <div class="text-right">
-                            <span class="font-bold text-lg" x-text="formatRupiah(item.price * item.quantity)"></span>
                         </div>
                     </div>
                 </template>
