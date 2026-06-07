@@ -2,47 +2,51 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\PaymentService;
+use App\Services\Payment\PakasirGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class WebhookController extends Controller
 {
-    protected PaymentService $paymentService;
-
-    public function __construct(PaymentService $paymentService)
-    {
-        $this->paymentService = $paymentService;
-    }
+    public function __construct(protected PakasirGateway $pakasir) {}
 
     /**
-     * Handle incoming payment webhook from Duitku.
-     * Note: Duitku sends data as POST Form Data (x-www-form-urlencoded), not JSON body.
+     * Handle Pakasir webhook callback.
+     *
+     * Pakasir mengirim POST JSON dengan payload:
+     *   { amount, order_id, project, status, payment_method, completed_at }
+     *
+     * Pakasir TIDAK menyediakan HMAC signature. Verifikasi multi-layer:
+     *   1. order_id ada di DB + amount match (PakasirGateway::verifyWebhook)
+     *   2. cross-check ke API /api/transactiondetail (PakasirGateway::handleWebhook)
+     *
+     * Response codes:
+     *   200 — webhook processed (sukses, failed, atau ack-only)
+     *   400 — verifikasi awal gagal (order_id/amount tidak konsisten)
+     *   404 — order tidak ditemukan saat firstOrFail
+     *   409 — cross-check API mismatch (potensi spoofing)
+     *   500 — error tak terduga
      */
-    public function handle(Request $request): JsonResponse
+    public function handlePakasir(Request $request): JsonResponse
     {
-        // Log incoming request for debugging (remove in production if sensitive)
-        Log::info('Duitku Webhook Received:', $request->all());
+        Log::info('Pakasir Webhook Received:', $request->all());
 
-        // 1. Verify Signature
-        if (!$this->paymentService->verifySignature($request)) {
-            Log::warning('Duitku Webhook: Invalid Signature', [
-                'ip' => $request->ip(),
-                'payload' => $request->all()
-            ]);
-            return response()->json(['error' => 'Invalid signature'], 400); // 400 Bad Request
+        if (!$this->pakasir->verifyWebhook($request)) {
+            return response()->json(['error' => 'Invalid webhook payload'], 400);
         }
 
-        // 2. Process Webhook
         try {
-            $this->paymentService->handleWebhook($request);
+            $this->pakasir->handleWebhook($request);
             return response()->json(['status' => 'success'], 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            Log::error('Duitku Webhook: Order Not Found', ['order_code' => $request->input('merchantOrderId')]);
+            Log::error('Pakasir Webhook: Order Not Found', ['order_id' => $request->input('order_id')]);
             return response()->json(['error' => 'Order not found'], 404);
+        } catch (\RuntimeException $e) {
+            // Cross-check status mismatch — kemungkinan spoofing
+            return response()->json(['error' => $e->getMessage()], 409);
         } catch (\Exception $e) {
-            Log::error('Duitku Webhook: Server Error', ['message' => $e->getMessage()]);
+            Log::error('Pakasir Webhook: Server Error', ['message' => $e->getMessage()]);
             return response()->json(['error' => 'Server error'], 500);
         }
     }

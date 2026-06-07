@@ -35,10 +35,18 @@ return [
         ],
     ],
 
-    'duitku' => [
-        'merchant_code' => env('DUITKU_MERCHANT_CODE', 'D0001'), // Default sandbox
-        'api_key' => env('DUITKU_API_KEY', 'default-api-key'),
-        'sandbox_mode' => env('DUITKU_SANDBOX_MODE', true),
+    'pakasir' => [
+        'slug' => env('PAKASIR_SLUG'),
+        'api_key' => env('PAKASIR_API_KEY'),
+        'mode' => env('PAKASIR_MODE', 'sandbox'),
+        // Pakasir docs hanya menyediakan satu base URL (app.pakasir.com).
+        // Mode sandbox vs production adalah project-level setting di dashboard
+        // Pakasir, bukan subdomain berbeda. Kedua key dipertahankan agar tetap
+        // bisa di-override per-environment jika Pakasir membuka subdomain
+        // sandbox di masa depan, tapi default keduanya sama.
+        'base_url_sandbox' => env('PAKASIR_BASE_URL_SANDBOX', 'https://app.pakasir.com'),
+        'base_url_production' => env('PAKASIR_BASE_URL_PRODUCTION', 'https://app.pakasir.com'),
+        'default_method' => env('PAKASIR_DEFAULT_METHOD', 'qris'),
     ],
 
     'supabase' => [

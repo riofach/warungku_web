@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\Payment\PaymentGateway;
 use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -10,12 +11,10 @@ use Illuminate\View\View;
 
 class PaymentController extends Controller
 {
-    protected $paymentService;
-
-    public function __construct(PaymentService $paymentService)
-    {
-        $this->paymentService = $paymentService;
-    }
+    public function __construct(
+        protected PaymentGateway $gateway,
+        protected PaymentService $paymentService,
+    ) {}
 
     /**
      * Display the payment page.
@@ -31,7 +30,7 @@ class PaymentController extends Controller
 
         // Generate payment URL if missing
         if (empty($order->payment_url)) {
-            $success = $this->paymentService->generatePayment($order);
+            $success = $this->gateway->createPayment($order);
 
             if ($success) {
                 $order->refresh();
@@ -48,19 +47,19 @@ class PaymentController extends Controller
 
     /**
      * Check order status via JSON (for polling).
-     * Also verifies payment status directly with Duitku API as webhook fallback.
+     * Also verifies payment status directly with gateway API as webhook fallback.
      */
     public function check(string $code): JsonResponse
     {
         $order = Order::where('code', $code)->firstOrFail();
 
-        // Fallback: If order is still pending, check Duitku API directly
+        // Fallback: If order is still pending, check gateway API directly
         if ($order->status === Order::STATUS_PENDING) {
-            $isPaid = $this->paymentService->checkPaymentStatus($order);
+            $isPaid = $this->gateway->checkStatus($order);
             if ($isPaid) {
                 // Process payment success (idempotent - safe to call multiple times)
                 $this->paymentService->processPaymentSuccess($order);
-                $order->refresh(); // Reload from DB to get updated status
+                $order->refresh();
             }
         }
 
