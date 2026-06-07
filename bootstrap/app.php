@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->validateCsrfTokens(except: [
             'webhook/payment',
+            'webhook/pakasir',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
