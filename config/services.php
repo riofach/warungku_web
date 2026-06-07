@@ -41,6 +41,15 @@ return [
         'sandbox_mode' => env('DUITKU_SANDBOX_MODE', true),
     ],
 
+    'pakasir' => [
+        'slug' => env('PAKASIR_SLUG'),
+        'api_key' => env('PAKASIR_API_KEY'),
+        'mode' => env('PAKASIR_MODE', 'sandbox'),
+        'base_url_sandbox' => env('PAKASIR_BASE_URL_SANDBOX', 'https://sandbox.pakasir.com'),
+        'base_url_production' => env('PAKASIR_BASE_URL_PRODUCTION', 'https://app.pakasir.com'),
+        'default_method' => env('PAKASIR_DEFAULT_METHOD', 'qris'),
+    ],
+
     'supabase' => [
         'url' => env('SUPABASE_URL'),
         'anon_key' => env('SUPABASE_ANON_KEY'),
