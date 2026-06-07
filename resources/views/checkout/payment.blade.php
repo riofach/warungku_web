@@ -29,11 +29,30 @@
                     <p class="font-bold text-primary text-2xl">{{ $order->formatted_total }}</p>
                 </div>
 
-                <!-- Payment Method: Duitku (Redirect) or QRIS (Mock) -->
+                <!-- Payment Method: Hosted gateway page (Pakasir / Duitku legacy) -->
+                @php
+                    $isPakasir = $order->payment_url && str_contains($order->payment_url, 'pakasir.com');
+                    $isDuitku = $order->payment_url && str_contains($order->payment_url, 'duitku.com');
+                @endphp
                 <div class="flex justify-center flex-col items-center space-y-4">
                     @if ($order->payment_url)
-                        @if (str_contains($order->payment_url, 'duitku.com'))
-                            <!-- Duitku Redirect Button -->
+                        @if ($isPakasir)
+                            <!-- Pakasir Redirect Button + Auto-redirect -->
+                            <div class="text-center space-y-2">
+                                <p class="text-sm text-text-secondary">Anda akan diarahkan ke halaman pembayaran Pakasir</p>
+                                <a href="{{ $order->payment_url }}" target="_blank" rel="noopener"
+                                    class="inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-primary hover:bg-primary/90 transition-colors">
+                                    Lanjut ke Pembayaran
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-2" fill="none"
+                                        viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                    </svg>
+                                </a>
+                                <p class="text-xs text-text-secondary mt-2">Pakasir akan menambahkan biaya admin kecil saat checkout. Status pembayaran akan diperbarui otomatis di halaman ini.</p>
+                            </div>
+                        @elseif ($isDuitku)
+                            <!-- Duitku Redirect Button (legacy, deprecated) -->
                             <div class="text-center space-y-2">
                                 <p class="text-sm text-text-secondary">Silakan selesaikan pembayaran di halaman Duitku</p>
                                 <a href="{{ $order->payment_url }}" target="_blank"
@@ -45,8 +64,7 @@
                                             d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                                     </svg>
                                 </a>
-                                <p class="text-xs text-text-secondary mt-2">(Klik tombol di atas untuk membuka halaman
-                                    pembayaran)</p>
+                                <p class="text-xs text-text-secondary mt-2">(Klik tombol di atas untuk membuka halaman pembayaran)</p>
                             </div>
                         @else
                             <!-- Mock QR Code (Legacy/Testing) -->
@@ -142,7 +160,15 @@
                     <!-- Instructions -->
                     <div class="text-sm text-text-secondary bg-surface p-4 rounded-lg text-left space-y-2 mt-6 mb-6">
                         <p class="font-bold text-text-primary">Cara Pembayaran:</p>
-                        @if (isset($order->payment_url) && str_contains($order->payment_url, 'duitku.com'))
+                        @if ($isPakasir)
+                            <ol class="list-decimal list-inside space-y-1">
+                                <li>Klik tombol <strong>Lanjut ke Pembayaran</strong> di atas.</li>
+                                <li>Anda akan diarahkan ke halaman Pakasir.</li>
+                                <li>Pilih metode (QRIS atau Virtual Account bank pilihan Anda).</li>
+                                <li>Selesaikan pembayaran sesuai instruksi di layar Pakasir.</li>
+                                <li>Halaman ini akan otomatis memperbarui status setelah pembayaran terdeteksi.</li>
+                            </ol>
+                        @elseif ($isDuitku)
                             <ol class="list-decimal list-inside space-y-1">
                                 <li>Klik tombol <strong>Lanjut ke Pembayaran</strong> di atas.</li>
                                 <li>Anda akan diarahkan ke halaman Duitku.</li>

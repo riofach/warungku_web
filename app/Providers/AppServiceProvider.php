@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Services\Payment\DuitkuGateway;
+use App\Services\Payment\PakasirGateway;
 use App\Services\Payment\PaymentGateway;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -14,9 +14,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Active payment gateway binding.
-        // Switched to PakasirGateway in U5 of the Pakasir migration plan.
-        $this->app->bind(PaymentGateway::class, DuitkuGateway::class);
+        // Active payment gateway. Pakasir per migration plan U5.
+        // Duitku tetap dapat dipanggil eksplisit di WebhookController@handle
+        // selama route legacy /webhook/payment masih aktif.
+        $this->app->bind(PaymentGateway::class, PakasirGateway::class);
     }
 
     /**
