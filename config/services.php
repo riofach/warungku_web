@@ -35,12 +35,6 @@ return [
         ],
     ],
 
-    'duitku' => [
-        'merchant_code' => env('DUITKU_MERCHANT_CODE', 'D0001'), // Default sandbox
-        'api_key' => env('DUITKU_API_KEY', 'default-api-key'),
-        'sandbox_mode' => env('DUITKU_SANDBOX_MODE', true),
-    ],
-
     'pakasir' => [
         'slug' => env('PAKASIR_SLUG'),
         'api_key' => env('PAKASIR_API_KEY'),

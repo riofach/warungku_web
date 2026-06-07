@@ -62,7 +62,6 @@ Route::get('/payment/{code}', [PaymentController::class, 'show'])->name('payment
 Route::get('/payment/{code}/check', [PaymentController::class, 'check'])->name('payment.check');
 
 // Webhook Routes
-Route::post('/webhook/payment', [WebhookController::class, 'handle'])->name('webhook.payment'); // Duitku (deprecated)
 Route::post('/webhook/pakasir', [WebhookController::class, 'handlePakasir'])->name('webhook.pakasir');
 
 // Info Route
