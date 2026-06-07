@@ -2,15 +2,21 @@
 
 namespace Tests\Feature\Services;
 
-use App\Models\Category;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Tests\TestCase;
 
+/**
+ * Pasca migrasi Pakasir (U2 plan), PaymentService hanya menyimpan logika
+ * gateway-agnostic: processPaymentSuccess.
+ *
+ * Logika vendor-specific (createPayment / verifyWebhook / checkStatus /
+ * handleWebhook) ada di App\Services\Payment\PakasirGateway dan diuji
+ * lewat tests/Feature/PakasirWebhookTest.
+ */
 class PaymentServiceTest extends TestCase
 {
     use RefreshDatabase;
@@ -23,163 +29,52 @@ class PaymentServiceTest extends TestCase
         $this->paymentService = new PaymentService();
     }
 
-    /**
-     * Test generatePayment populates order fields.
-     */
-    public function test_generate_payment_populates_order_fields(): void
+    private function makePendingOrderWithItem(int $stock = 10, int $quantity = 2): array
     {
-        $order = Order::create([
-            'code' => 'WRG-20260209-0001',
-            'block_address' => 'U1/01',
-            'customer_name' => 'Somay',
-            'payment_method' => 'qris',
-            'delivery_type' => 'delivery',
-            'status' => 'pending',
-            'total' => 15000,
-        ]);
-
-        $this->paymentService->generatePayment($order);
-
-        $this->assertNotNull($order->payment_url, 'Payment URL should be generated');
-        $this->assertNotNull($order->payment_expires_at, 'Payment expiry should be set');
-        $this->assertStringContainsString('https://api.qrserver.com', $order->payment_url);
-    }
-
-    public function test_verify_signature_returns_true_for_valid_signature(): void
-    {
-        $request = Request::create('/webhook/payment', 'POST', [], [], [], [
-            'HTTP_X_SIGNATURE' => 'valid-signature',
-        ]);
-
-        // Mock verification logic - assuming 'valid-signature' is correct
-        // In real impl, we'd check config('services.payment.signature_key')
-        // For this test, we expect the service to validate against 'valid-signature'
-        $this->assertTrue($this->paymentService->verifySignature($request));
-    }
-
-    public function test_verify_signature_returns_false_for_invalid_signature(): void
-    {
-        $request = Request::create('/webhook/payment', 'POST', [], [], [], [
-            'HTTP_X_SIGNATURE' => 'invalid-signature',
-        ]);
-
-        $this->assertFalse($this->paymentService->verifySignature($request));
-    }
-
-    public function test_handle_webhook_success_reduces_stock_and_updates_status(): void
-    {
-        // Arrange
-        $category = Category::factory()->create();
-        $item = Item::factory()->create(['category_id' => $category->id, 'stock' => 10]);
+        $item = Item::factory()->create(['stock' => $stock]);
 
         $order = Order::create([
-            'code' => 'WRG-20260209-0002',
+            'code' => 'WRG-PS-' . now()->format('YmdHis'),
             'block_address' => 'U1/01',
-            'customer_name' => 'Budi',
+            'customer_name' => 'Tester',
+            'whatsapp_number' => '081234567890',
             'payment_method' => 'qris',
             'delivery_type' => 'pickup',
             'status' => 'pending',
-            'total' => 24000,
+            'total' => 10000,
         ]);
 
         OrderItem::create([
             'order_id' => $order->id,
             'item_id' => $item->id,
-            'quantity' => 2,
-            'price' => 12000,
-            'subtotal' => 24000,
+            'quantity' => $quantity,
+            'price' => 5000,
+            'subtotal' => 5000 * $quantity,
         ]);
 
-        // Use Request object with input data
-        $request = new Request();
-        $request->merge([
-            'order_code' => $order->code,
-            'status' => 'success'
-        ]);
-
-        // Act
-        $this->paymentService->handleWebhook($request);
-
-        // Assert
-        $this->assertEquals('paid', $order->refresh()->status);
-        $this->assertEquals(8, $item->refresh()->stock); // 10 - 2
+        return [$order, $item];
     }
 
-    public function test_handle_webhook_failed_updates_status_only(): void
+    public function test_process_payment_success_updates_status_and_reduces_stock(): void
     {
-        // Arrange
-        $category = Category::factory()->create();
-        $item = Item::factory()->create(['category_id' => $category->id, 'stock' => 10]);
+        [$order, $item] = $this->makePendingOrderWithItem(stock: 10, quantity: 2);
 
-        $order = Order::create([
-            'code' => 'WRG-20260209-0003',
-            'block_address' => 'U1/01',
-            'customer_name' => 'Cici',
-            'payment_method' => 'qris',
-            'delivery_type' => 'delivery',
-            'status' => 'pending',
-            'total' => 12000,
-        ]);
+        $this->paymentService->processPaymentSuccess($order);
 
-        OrderItem::create([
-            'order_id' => $order->id,
-            'item_id' => $item->id,
-            'quantity' => 1,
-            'price' => 12000,
-            'subtotal' => 12000,
-        ]);
-
-        $request = new Request();
-        $request->merge([
-            'order_code' => $order->code,
-            'status' => 'failed'
-        ]);
-
-        // Act
-        $this->paymentService->handleWebhook($request);
-
-        // Assert
-        $this->assertEquals('failed', $order->refresh()->status);
-        $this->assertEquals(10, $item->refresh()->stock); // Unchanged
-    }
-
-    public function test_handle_webhook_idempotency_does_not_reduce_stock_twice(): void
-    {
-        // Arrange
-        $category = Category::factory()->create();
-        // Initial stock 8, meaning 2 already deducted from original 10?
-        // Let's say stock is currently 8.
-        $item = Item::factory()->create(['category_id' => $category->id, 'stock' => 8]);
-
-        $order = Order::create([
-            'code' => 'WRG-20260209-0004',
-            'block_address' => 'U1/01',
-            'customer_name' => 'Dodi',
-            'payment_method' => 'qris',
-            'delivery_type' => 'pickup',
-            'status' => 'paid', // Already paid
-            'total' => 24000,
-        ]);
-
-        OrderItem::create([
-            'order_id' => $order->id,
-            'item_id' => $item->id,
-            'quantity' => 2,
-            'price' => 12000,
-            'subtotal' => 24000,
-        ]);
-
-        $request = new Request();
-        $request->merge([
-            'order_code' => $order->code,
-            'status' => 'success'
-        ]);
-
-        // Act
-        $this->paymentService->handleWebhook($request);
-
-        // Assert
         $this->assertEquals('paid', $order->refresh()->status);
-        $this->assertEquals(8, $item->refresh()->stock); // Still 8, not 6
+        $this->assertEquals(8, $item->refresh()->stock);
     }
+
+    public function test_process_payment_success_is_idempotent_for_already_paid_order(): void
+    {
+        [$order, $item] = $this->makePendingOrderWithItem(stock: 10, quantity: 2);
+
+        $this->paymentService->processPaymentSuccess($order);
+        $this->paymentService->processPaymentSuccess($order); // pemanggilan kedua
+        $this->paymentService->processPaymentSuccess($order); // pemanggilan ketiga
+
+        $this->assertEquals('paid', $order->refresh()->status);
+        $this->assertEquals(8, $item->refresh()->stock, 'Stock harus dikurangi tepat satu kali, bukan kelipatan');
+    }
+
 }
