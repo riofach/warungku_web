@@ -18,17 +18,31 @@ class DummyDataSeeder extends Seeder
     public function run(): void
     {
         // ==========================================
-        // 1. ADMIN USER
+        // 1. ADMIN / OWNER USER
         // ==========================================
-        User::firstOrCreate(
-            ['email' => 'admin@warungluthfan.com'],
-            [
-                'name' => 'Admin Warung',
-                'password' => bcrypt('batamganteng1'),
-                'email_verified_at' => now(),
-            ]
-        );
-        $this->command->info('✅ Admin User seeded');
+        // public.users.id is FK to auth.users.id (RBAC migration). The
+        // Supabase Auth user must already exist for this seed to attach.
+        // Looks up by email, then upserts public.users with role=owner.
+        $ownerEmail = 'admin@warungluthfan.com';
+        $authUserId = DB::table('auth.users')->where('email', $ownerEmail)->value('id');
+
+        if ($authUserId === null) {
+            $this->command->warn(
+                "⚠️  Auth user {$ownerEmail} not found in auth.users. " .
+                'Create it via Supabase Dashboard (Authentication → Users) first, then re-run db:seed.'
+            );
+        } else {
+            User::updateOrCreate(
+                ['id' => $authUserId],
+                [
+                    'email' => $ownerEmail,
+                    'name' => 'Owner Warung',
+                    'role' => 'owner',
+                    'email_verified_at' => now(),
+                ]
+            );
+            $this->command->info('✅ Owner User seeded (admin@warungluthfan.com)');
+        }
 
         // ==========================================
         // 2. SETTINGS (Buka 24 Jam)
