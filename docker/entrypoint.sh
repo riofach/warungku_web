@@ -16,5 +16,13 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
+# Run pending migrations on every container start. Idempotent: Laravel only
+# applies migrations not yet recorded in the `migrations` table. NEVER use
+# `migrate:fresh` here — it drops every public table and wipes production
+# data. The Dokploy dashboard pre-deploy command must also be left empty (or
+# set to `php artisan migrate --force`) for the same reason.
+echo "==> Running pending database migrations..."
+php artisan migrate --force --no-interaction
+
 echo "==> Starting services..."
 exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
