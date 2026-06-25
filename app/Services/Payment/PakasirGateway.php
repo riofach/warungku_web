@@ -58,14 +58,19 @@ class PakasirGateway implements PaymentGateway
 
         if (empty($slug) || empty($apiKey)) {
             Log::error('Pakasir: Missing slug or api_key in config.', ['code' => $order->code]);
+
             return false;
         }
 
         try {
+            // Amount yang ditagihkan ke gateway = grand total (sudah termasuk
+            // biaya admin), agar cocok dengan "Total Pembayaran" yang tampil.
+            $amount = (int) $order->grand_total;
+
             $response = Http::acceptJson()->asJson()->post("{$base}/api/transactioncreate/{$method}", [
                 'project' => $slug,
                 'order_id' => $order->code,
-                'amount' => (int) $order->total,
+                'amount' => $amount,
                 'api_key' => $apiKey,
             ]);
 
@@ -73,7 +78,7 @@ class PakasirGateway implements PaymentGateway
                 $result = $response->json();
                 Log::info('Pakasir createPayment success', ['code' => $order->code, 'method' => $method]);
 
-                $hostedUrl = "{$base}/pay/{$slug}/{$order->total}?order_id={$order->code}";
+                $hostedUrl = "{$base}/pay/{$slug}/{$amount}?order_id={$order->code}";
                 $expiresAt = isset($result['expired_at'])
                     ? Carbon::parse($result['expired_at'])
                     : Carbon::now()->addMinutes(60);
@@ -92,7 +97,7 @@ class PakasirGateway implements PaymentGateway
                 'body' => $response->body(),
             ]);
         } catch (\Exception $e) {
-            Log::error('Pakasir createPayment exception: ' . $e->getMessage(), ['code' => $order->code]);
+            Log::error('Pakasir createPayment exception: '.$e->getMessage(), ['code' => $order->code]);
         }
 
         return false;
@@ -110,13 +115,14 @@ class PakasirGateway implements PaymentGateway
 
         if (empty($slug) || empty($apiKey)) {
             Log::error('Pakasir: Missing slug or api_key in config (checkStatus).', ['code' => $order->code]);
+
             return false;
         }
 
         try {
             $response = Http::acceptJson()->get("{$base}/api/transactiondetail", [
                 'project' => $slug,
-                'amount' => (int) $order->total,
+                'amount' => (int) $order->grand_total,
                 'order_id' => $order->code,
                 'api_key' => $apiKey,
             ]);
@@ -139,7 +145,7 @@ class PakasirGateway implements PaymentGateway
                 'body' => $response->body(),
             ]);
         } catch (\Exception $e) {
-            Log::error('Pakasir checkStatus exception: ' . $e->getMessage(), ['code' => $order->code]);
+            Log::error('Pakasir checkStatus exception: '.$e->getMessage(), ['code' => $order->code]);
         }
 
         return false;
@@ -160,21 +166,24 @@ class PakasirGateway implements PaymentGateway
 
         if (empty($orderId) || $amount === null) {
             Log::warning('Pakasir webhook: missing order_id or amount', ['payload' => $request->all()]);
+
             return false;
         }
 
         $order = Order::where('code', $orderId)->first();
-        if (!$order) {
+        if (! $order) {
             Log::warning('Pakasir webhook: order not found', ['order_id' => $orderId]);
+
             return false;
         }
 
-        if ((int) $amount !== (int) $order->total) {
+        if ((int) $amount !== (int) $order->grand_total) {
             Log::warning('Pakasir webhook: amount mismatch', [
                 'order_id' => $orderId,
                 'webhook_amount' => (int) $amount,
-                'order_total' => (int) $order->total,
+                'order_grand_total' => (int) $order->grand_total,
             ]);
+
             return false;
         }
 

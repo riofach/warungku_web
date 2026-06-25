@@ -298,11 +298,23 @@
             </div>
 
             {{-- Total --}}
-            <div class="flex items-center justify-between pt-3 border-t border-border">
-                <span class="font-semibold">Total Pembayaran</span>
-                <span class="font-bold text-lg text-primary">
-                    Rp {{ number_format($order->total, 0, ',', '.') }}
-                </span>
+            <div class="pt-3 border-t border-border space-y-2">
+                @if ($order->admin_fee > 0)
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="text-text-secondary">Total Belanja</span>
+                        <span class="font-medium">Rp {{ number_format($order->total, 0, ',', '.') }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="text-text-secondary">Biaya Admin</span>
+                        <span class="font-medium">Rp {{ number_format($order->admin_fee, 0, ',', '.') }}</span>
+                    </div>
+                @endif
+                <div class="flex items-center justify-between {{ $order->admin_fee > 0 ? 'pt-2 border-t border-border' : '' }}">
+                    <span class="font-semibold">Total Pembayaran</span>
+                    <span class="font-bold text-lg text-primary">
+                        Rp {{ number_format($order->grand_total, 0, ',', '.') }}
+                    </span>
+                </div>
             </div>
         </div>
 
