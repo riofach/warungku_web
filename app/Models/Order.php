@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
@@ -11,6 +11,7 @@ class Order extends Model
     use HasUuids;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -22,6 +23,7 @@ class Order extends Model
         'delivery_type',
         'status',
         'total',
+        'admin_fee',
         'payment_url',
         'payment_token',
         'payment_expires_at',
@@ -29,25 +31,35 @@ class Order extends Model
 
     protected $casts = [
         'total' => 'integer',
+        'admin_fee' => 'integer',
         'payment_expires_at' => 'datetime',
     ];
 
     // Order statuses
     const STATUS_PENDING = 'pending';
+
     const STATUS_PAID = 'paid';
+
     const STATUS_PROCESSING = 'processing';
+
     const STATUS_READY = 'ready';
+
     const STATUS_DELIVERED = 'delivered';
+
     const STATUS_COMPLETED = 'completed';
+
     const STATUS_CANCELLED = 'cancelled';
+
     const STATUS_FAILED = 'failed';
 
     // Payment methods
     const PAYMENT_CASH = 'cash';
+
     const PAYMENT_QRIS = 'qris';
 
     // Delivery types
     const DELIVERY_TYPE_DELIVERY = 'delivery';
+
     const DELIVERY_TYPE_PICKUP = 'pickup';
 
     /**
@@ -59,11 +71,37 @@ class Order extends Model
     }
 
     /**
-     * Get formatted total
+     * Get formatted total (item subtotal only, tanpa biaya admin)
      */
     public function getFormattedTotalAttribute(): string
     {
-        return 'Rp ' . number_format($this->total, 0, ',', '.');
+        return 'Rp '.number_format($this->total, 0, ',', '.');
+    }
+
+    /**
+     * Grand total yang dibayar customer = subtotal belanja + biaya admin.
+     * Inilah angka yang ditagihkan ke payment gateway dan ditampilkan
+     * sebagai "Total Pembayaran".
+     */
+    public function getGrandTotalAttribute(): int
+    {
+        return (int) $this->total + (int) $this->admin_fee;
+    }
+
+    /**
+     * Get formatted biaya admin
+     */
+    public function getFormattedAdminFeeAttribute(): string
+    {
+        return 'Rp '.number_format($this->admin_fee, 0, ',', '.');
+    }
+
+    /**
+     * Get formatted grand total (sudah termasuk biaya admin)
+     */
+    public function getFormattedGrandTotalAttribute(): string
+    {
+        return 'Rp '.number_format($this->grand_total, 0, ',', '.');
     }
 
     /**
@@ -71,7 +109,7 @@ class Order extends Model
      */
     public function getStatusColorAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             self::STATUS_PENDING => 'warning',
             self::STATUS_PAID, self::STATUS_COMPLETED => 'success',
             self::STATUS_PROCESSING, self::STATUS_READY, self::STATUS_DELIVERED => 'info',
@@ -85,7 +123,7 @@ class Order extends Model
      */
     public function getStatusLabelAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             self::STATUS_PENDING => 'Menunggu Pembayaran',
             self::STATUS_PAID => 'Dibayar',
             self::STATUS_PROCESSING => 'Sedang Diproses',
@@ -105,7 +143,8 @@ class Order extends Model
     {
         $today = now()->format('Ymd');
         $count = self::whereDate('created_at', now()->toDateString())->count() + 1;
-        return 'WRG-' . $today . '-' . str_pad($count, 4, '0', STR_PAD_LEFT);
+
+        return 'WRG-'.$today.'-'.str_pad($count, 4, '0', STR_PAD_LEFT);
     }
 
     /**

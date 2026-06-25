@@ -250,9 +250,19 @@
 
     {{-- Total --}}
     <table class="total-section">
+        @if ($order->admin_fee > 0)
+            <tr>
+                <td>Total Belanja</td>
+                <td class="text-right">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+            </tr>
+            <tr>
+                <td>Biaya Admin</td>
+                <td class="text-right">Rp {{ number_format($order->admin_fee, 0, ',', '.') }}</td>
+            </tr>
+        @endif
         <tr class="total-row">
             <td>Total Pembayaran</td>
-            <td class="text-right">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+            <td class="text-right">Rp {{ number_format($order->grand_total, 0, ',', '.') }}</td>
         </tr>
     </table>
 

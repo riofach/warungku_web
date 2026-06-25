@@ -26,7 +26,12 @@
 
                 <div>
                     <p class="text-text-secondary text-sm">Total Pembayaran</p>
-                    <p class="font-bold text-primary text-2xl">{{ $order->formatted_total }}</p>
+                    <p class="font-bold text-primary text-2xl">{{ $order->formatted_grand_total }}</p>
+                    @if ($order->admin_fee > 0)
+                        <p class="text-text-secondary text-xs mt-1">
+                            Belanja {{ $order->formatted_total }} + Biaya Admin {{ $order->formatted_admin_fee }}
+                        </p>
+                    @endif
                 </div>
 
                 <!-- Payment Method: Hosted gateway page (Pakasir / Duitku legacy) -->
