@@ -63,9 +63,14 @@ class PakasirGateway implements PaymentGateway
         }
 
         try {
-            // Amount yang ditagihkan ke gateway = grand total (sudah termasuk
-            // biaya admin), agar cocok dengan "Total Pembayaran" yang tampil.
-            $amount = (int) $order->grand_total;
+            // Amount yang dikirim ke Pakasir = subtotal belanja (base), BUKAN
+            // grand total. AdminFee adalah replika struktur fee Pakasir
+            // (0.7% + Rp 310 s/d 105rb, 1% di atasnya), jadi Pakasir sendiri
+            // yang menambahkan fee tersebut ke customer:
+            //   total_payment = amount + fee(amount) = grand_total yang ditampilkan.
+            // Mengirim grand_total membuat Pakasir menghitung fee dua kali
+            // (double charge, mis. 1.821 → 2.144).
+            $amount = (int) $order->total;
 
             $response = Http::acceptJson()->asJson()->post("{$base}/api/transactioncreate/{$method}", [
                 'project' => $slug,
@@ -122,7 +127,9 @@ class PakasirGateway implements PaymentGateway
         try {
             $response = Http::acceptJson()->get("{$base}/api/transactiondetail", [
                 'project' => $slug,
-                'amount' => (int) $order->grand_total,
+                // Pakasir mengidentifikasi transaksi via base amount (yang
+                // dikirim saat create), bukan total_payment. Harus = order->total.
+                'amount' => (int) $order->total,
                 'order_id' => $order->code,
                 'api_key' => $apiKey,
             ]);
@@ -177,11 +184,13 @@ class PakasirGateway implements PaymentGateway
             return false;
         }
 
-        if ((int) $amount !== (int) $order->grand_total) {
+        // Pakasir mengirimkan base amount di webhook (bukan total_payment),
+        // jadi dicocokkan dengan order->total.
+        if ((int) $amount !== (int) $order->total) {
             Log::warning('Pakasir webhook: amount mismatch', [
                 'order_id' => $orderId,
                 'webhook_amount' => (int) $amount,
-                'order_grand_total' => (int) $order->grand_total,
+                'order_total' => (int) $order->total,
             ]);
 
             return false;

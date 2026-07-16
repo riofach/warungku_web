@@ -183,4 +183,65 @@ class PakasirWebhookTest extends TestCase
         // Order tetap paid, status tidak berubah dua kali
         $this->assertEquals('paid', $order->refresh()->status);
     }
+
+    /**
+     * Saat ada biaya admin, Pakasir mengidentifikasi transaksi via base amount
+     * (order->total), BUKAN grand_total. Webhook dengan grand_total harus ditolak,
+     * webhook dengan base amount harus diproses. Mengunci fix double-charge.
+     */
+    public function test_webhook_keys_on_base_amount_not_grand_total_when_admin_fee_present(): void
+    {
+        $item = Item::factory()->create(['stock' => 10]);
+
+        $order = Order::create([
+            'code' => 'WRG-PAKASIR-FEE-' . now()->format('YmdHis'),
+            'block_address' => 'U1/01',
+            'customer_name' => 'Test Customer',
+            'whatsapp_number' => '081234567890',
+            'payment_method' => 'qris',
+            'delivery_type' => 'delivery',
+            'status' => 'pending',
+            'total' => 1500,      // base subtotal
+            'admin_fee' => 321,   // grand_total = 1821
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order->id,
+            'item_id' => $item->id,
+            'quantity' => 1,
+            'price' => 1500,
+            'subtotal' => 1500,
+        ]);
+
+        // grand_total (1821) di webhook → ditolak (bukan base amount Pakasir).
+        $rejected = $this->postJson('/webhook/pakasir', [
+            'amount' => 1821,
+            'order_id' => $order->code,
+            'project' => 'warungluthfan',
+            'status' => 'completed',
+            'payment_method' => 'qris',
+        ]);
+        $rejected->assertStatus(400);
+        $this->assertEquals('pending', $order->refresh()->status);
+
+        // base amount (1500) di webhook → lolos verifikasi; cross-check completed → paid.
+        Http::fake([
+            'sandbox.pakasir.com/api/transactiondetail*' => Http::response([
+                'status' => 'completed',
+                'amount' => 1500,
+                'order_id' => $order->code,
+            ], 200),
+        ]);
+
+        $accepted = $this->postJson('/webhook/pakasir', [
+            'amount' => 1500,
+            'order_id' => $order->code,
+            'project' => 'warungluthfan',
+            'status' => 'completed',
+            'payment_method' => 'qris',
+        ]);
+        $accepted->assertStatus(200);
+        $accepted->assertJson(['status' => 'success']);
+        $this->assertEquals('paid', $order->refresh()->status);
+    }
 }
