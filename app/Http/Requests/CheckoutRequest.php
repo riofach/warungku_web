@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Setting;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,18 +26,22 @@ class CheckoutRequest extends FormRequest
         return [
             'customer_name' => ['required', 'string', 'max:255'],
             'whatsapp_number' => ['required', 'string', 'min:10', 'max:15', 'regex:/^\d{10,15}$/'],
-            'delivery_type' => ['required', Rule::in(['delivery', 'pickup'])],
-            'payment_method' => [
-                'required', 
-                Rule::in(['qris', 'tunai']),
+            'delivery_type' => [
+                'required',
+                Rule::in(['delivery', 'pickup']),
+                // Guard server-side: opsi "Diantar" hanya sah bila layanan antar
+                // aktif di settings. UI gating saja tidak cukup — request bisa
+                // dibuat manual dengan delivery_type=delivery.
                 function ($attribute, $value, $fail) {
-                    if ($this->delivery_type === 'delivery' && $value !== 'qris') {
-                        $fail('Metode pembayaran untuk pesan antar harus menggunakan QRIS.');
-                    }
-                    if ($this->delivery_type === 'pickup' && $value !== 'tunai') {
-                        $fail('Metode pembayaran untuk ambil sendiri harus menggunakan Tunai.');
+                    if ($value === 'delivery' && ! Setting::isDeliveryEnabled()) {
+                        $fail('Layanan antar sedang tidak tersedia. Silakan pilih Ambil Sendiri.');
                     }
                 },
+            ],
+            // Pembayaran web hanya QRIS (tunai dinonaktifkan untuk semua pesanan).
+            'payment_method' => [
+                'required',
+                Rule::in(['qris']),
             ],
             'block_number' => [
                 Rule::requiredIf(fn () => $this->delivery_type === 'delivery'),
@@ -73,7 +78,9 @@ class CheckoutRequest extends FormRequest
             'house_number.required' => 'Nomor rumah wajib diisi untuk pesan antar.',
             'house_number.regex' => 'Nomor rumah hanya boleh berisi angka.',
             'payment_method.required' => 'Metode pembayaran wajib dipilih.',
+            'payment_method.in' => 'Metode pembayaran hanya tersedia via QRIS.',
             'delivery_type.required' => 'Metode pengambilan wajib dipilih.',
+            'delivery_type.in' => 'Metode pengambilan tidak valid.',
         ];
     }
 }

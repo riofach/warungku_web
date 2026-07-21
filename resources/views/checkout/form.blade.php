@@ -48,19 +48,29 @@
                     <div class="mb-4">
                         <label class="block text-sm font-medium text-gray-700 mb-2">Metode Pengambilan</label>
                         <div class="grid grid-cols-2 gap-4">
+                            {{-- Opsi "Diantar" dikontrol dari settings.delivery_enabled --}}
+                            @if($deliveryEnabled)
                             <label class="relative flex items-center justify-center p-4 border rounded-lg cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 transition-colors"
                                 :class="{'border-blue-500 bg-blue-50': deliveryType === 'delivery', 'border-gray-200': deliveryType !== 'delivery'}">
                                 <input type="radio" name="delivery_type" value="delivery" class="sr-only" x-model="deliveryType">
                                 <span class="font-medium" :class="{'text-blue-700': deliveryType === 'delivery'}">Diantar</span>
                             </label>
-                            
+                            @else
                             <div class="relative flex items-center justify-center p-4 border border-gray-200 rounded-lg bg-gray-50 opacity-60 cursor-not-allowed select-none">
-                                <input type="radio" name="delivery_type" value="pickup" class="sr-only" disabled>
+                                <input type="radio" name="delivery_type" value="delivery" class="sr-only" disabled>
                                 <div class="flex flex-col items-center gap-1">
-                                    <span class="font-medium text-gray-400">Ambil Sendiri</span>
-                                    <span class="text-xs font-semibold bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">Segera Hadir</span>
+                                    <span class="font-medium text-gray-400">Diantar</span>
+                                    <span class="text-xs font-semibold bg-red-100 text-red-700 px-2 py-0.5 rounded-full">Sedang tidak melayani</span>
                                 </div>
                             </div>
+                            @endif
+
+                            {{-- Opsi "Ambil Sendiri" kini aktif dan bisa dipilih --}}
+                            <label class="relative flex items-center justify-center p-4 border rounded-lg cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 transition-colors"
+                                :class="{'border-blue-500 bg-blue-50': deliveryType === 'pickup', 'border-gray-200': deliveryType !== 'pickup'}">
+                                <input type="radio" name="delivery_type" value="pickup" class="sr-only" x-model="deliveryType">
+                                <span class="font-medium" :class="{'text-blue-700': deliveryType === 'pickup'}">Ambil Sendiri</span>
+                            </label>
                         </div>
                         @error('delivery_type')
                             <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
@@ -103,13 +113,15 @@
                 <!-- Payment Method -->
                 <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                     <h2 class="text-lg font-semibold mb-4">Metode Pembayaran</h2>
-                    
+
+                    {{-- QRIS adalah satu-satunya metode pembayaran. Opsi Tunai
+                         disembunyikan: pesanan diantar maupun ambil sendiri
+                         sama-sama dibayar via QRIS. --}}
                     <div class="space-y-3">
                         <!-- QRIS -->
                         <label class="relative flex items-center p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
-                            :class="{'border-blue-500 bg-blue-50': paymentMethod === 'qris', 'border-gray-200': paymentMethod !== 'qris', 'opacity-50 cursor-not-allowed': deliveryType === 'pickup'}">
-                            <input type="radio" name="payment_method" value="qris" class="sr-only" x-model="paymentMethod" 
-                                :disabled="deliveryType === 'pickup'">
+                            :class="{'border-blue-500 bg-blue-50': paymentMethod === 'qris', 'border-gray-200': paymentMethod !== 'qris'}">
+                            <input type="radio" name="payment_method" value="qris" class="sr-only" x-model="paymentMethod">
                             <div class="flex-1">
                                 <div class="flex items-center justify-between">
                                     <span class="font-medium text-gray-900">QRIS (Scan Barcode)</span>
@@ -118,30 +130,15 @@
                                 <p class="text-sm text-gray-500 mt-1">Pembayaran non-tunai via GoPay, OVO, Dana, dll.</p>
                             </div>
                         </label>
-                        
-                        <!-- Cash -->
-                        <label class="relative flex items-center p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
-                            :class="{'border-blue-500 bg-blue-50': paymentMethod === 'tunai', 'border-gray-200': paymentMethod !== 'tunai', 'opacity-50 cursor-not-allowed': deliveryType === 'delivery'}">
-                            <input type="radio" name="payment_method" value="tunai" class="sr-only" x-model="paymentMethod"
-                                :disabled="deliveryType === 'delivery'">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="font-medium text-gray-900">Tunai (Cash)</span>
-                                </div>
-                                <p class="text-sm text-gray-500 mt-1" x-text="deliveryType === 'pickup' ? 'Bayar saat ambil barang' : 'Bayar ditempat (COD) tidak tersedia'">Bayar Tunai</p>
-                            </div>
-                        </label>
                     </div>
                     @error('payment_method')
                         <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
                     @enderror
-                    
+
                     <!-- Logic Helper Text -->
-                    <div class="mt-4 p-3 bg-yellow-50 text-yellow-800 text-sm rounded-md" x-show="deliveryType === 'delivery'">
-                        <span class="font-semibold">Catatan:</span> Pesan antar hanya menerima pembayaran QRIS.
-                    </div>
-                    <div class="mt-4 p-3 bg-yellow-50 text-yellow-800 text-sm rounded-md" x-show="deliveryType === 'pickup'">
-                         <span class="font-semibold">Catatan:</span> Ambil sendiri hanya menerima pembayaran Tunai.
+                    <div class="mt-4 p-3 bg-blue-50 text-blue-800 text-sm rounded-md">
+                        <span class="font-semibold">Catatan:</span>
+                        <span x-text="deliveryType === 'pickup' ? 'Pesanan dibayar via QRIS, lalu diambil sendiri di warung.' : 'Pesan antar dibayar via QRIS.'"></span>
                     </div>
                 </div>
 
@@ -252,46 +249,43 @@
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('checkoutForm', () => ({
-            deliveryType: @json(old('delivery_type', 'delivery') === 'pickup' ? 'delivery' : old('delivery_type', 'delivery')),
-            paymentMethod: @json(old('payment_method', '')),
+            deliveryEnabled: @json($deliveryEnabled),
+            deliveryType: @json(old('delivery_type', $defaultDeliveryType)),
+            // QRIS adalah satu-satunya metode pembayaran untuk semua pesanan web.
+            paymentMethod: 'qris',
             blockNumber: @json(old('block_number', '')),
             houseNumber: @json(old('house_number', '')),
             whatsappNumber: @json(old('whatsapp_number', '')),
             isSubmitting: false,
-            
+
             init() {
-                // Auto-select payment method based on initial delivery type if needed
-                this.$watch('deliveryType', (value) => {
-                    if (value === 'delivery') {
-                        this.paymentMethod = 'qris';
-                    } else if (value === 'pickup') {
-                        this.paymentMethod = 'tunai';
-                    }
-                });
-                
-                // Initial check
-                if (this.deliveryType === 'delivery' && this.paymentMethod !== 'qris') {
-                     this.paymentMethod = 'qris';
-                } else if (this.deliveryType === 'pickup' && this.paymentMethod !== 'tunai') {
-                     this.paymentMethod = 'tunai';
+                // Layanan antar bisa dimatikan dari settings; paksa ke pickup
+                // agar tidak ada state "delivery" saat opsinya tidak tersedia.
+                if (!this.deliveryEnabled && this.deliveryType === 'delivery') {
+                    this.deliveryType = 'pickup';
                 }
+                // Kunci pembayaran ke QRIS (opsi tunai sudah dihilangkan).
+                this.paymentMethod = 'qris';
             },
-            
+
             isValid() {
                 // Basic client side check
                 const wa = this.whatsappNumber.trim();
                 const validPhone = /^\d{10,15}$/.test(wa);
 
+                if (this.paymentMethod !== 'qris') {
+                    return false;
+                }
+
                 if (this.deliveryType === 'delivery') {
                     const blockNum = this.blockNumber.trim();
                     const houseNum = this.houseNumber.trim();
                     return validPhone
-                        && this.paymentMethod === 'qris'
                         && /^\d{1,2}$/.test(blockNum)
                         && /^\d{1,2}$/.test(houseNum);
                 }
                 if (this.deliveryType === 'pickup') {
-                    return validPhone && this.paymentMethod === 'tunai';
+                    return validPhone;
                 }
                 return false;
             },
