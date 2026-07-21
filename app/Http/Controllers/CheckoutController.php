@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CheckoutRequest;
 use App\Models\Item;
+use App\Models\Order;
+use App\Models\Setting;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\StockService;
@@ -49,17 +51,26 @@ class CheckoutController extends Controller
 
         $total = $this->cartService->total();
 
-        // Alur checkout aktif saat ini adalah delivery + QRIS, sehingga
-        // ringkasan menampilkan biaya admin gateway. Sumber perhitungan sama
-        // dengan yang disimpan ke order saat store().
+        // Semua pesanan web (diantar maupun ambil sendiri) dibayar via QRIS,
+        // sehingga ringkasan selalu menampilkan biaya admin gateway. Sumber
+        // perhitungan sama dengan yang disimpan ke order saat store().
         $adminFee = AdminFee::calculate($total);
         $grandTotal = $total + $adminFee;
+
+        // Layanan antar dikontrol dari tabel settings (key: delivery_enabled).
+        // Ketika mati, opsi "Diantar" dinonaktifkan dan default jatuh ke pickup.
+        $deliveryEnabled = Setting::isDeliveryEnabled();
+        $defaultDeliveryType = $deliveryEnabled
+            ? Order::DELIVERY_TYPE_DELIVERY
+            : Order::DELIVERY_TYPE_PICKUP;
 
         return view('checkout.form', compact(
             'cartItems',
             'total',
             'adminFee',
-            'grandTotal'
+            'grandTotal',
+            'deliveryEnabled',
+            'defaultDeliveryType'
         ));
     }
 

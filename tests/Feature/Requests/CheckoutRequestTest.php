@@ -36,10 +36,11 @@ class CheckoutRequestTest extends TestCase
 
     public function test_validation_passes_for_valid_pickup_order()
     {
+        // Ambil sendiri kini dibayar via QRIS (tunai dinonaktifkan).
         $data = [
             'customer_name' => 'John Doe',
             'delivery_type' => 'pickup',
-            'payment_method' => 'tunai',
+            'payment_method' => 'qris',
         ];
 
         $request = new CheckoutRequest();
@@ -55,7 +56,7 @@ class CheckoutRequestTest extends TestCase
         $data = [
             // 'customer_name' => 'John Doe',
             'delivery_type' => 'pickup',
-            'payment_method' => 'tunai',
+            'payment_method' => 'qris',
         ];
 
         $request = new CheckoutRequest();
@@ -104,12 +105,13 @@ class CheckoutRequestTest extends TestCase
         $this->assertFalse($validator->passes());
     }
 
-    public function test_validation_fails_if_pickup_uses_qris()
+    public function test_validation_fails_if_pickup_uses_cash()
     {
+        // Tunai tidak lagi diterima — semua pesanan wajib QRIS.
         $data = [
             'customer_name' => 'John Doe',
             'delivery_type' => 'pickup',
-            'payment_method' => 'qris', // Invalid
+            'payment_method' => 'tunai', // Invalid
         ];
 
         $request = new CheckoutRequest();
@@ -118,5 +120,48 @@ class CheckoutRequestTest extends TestCase
         $validator = Validator::make($data, $request->rules());
 
         $this->assertFalse($validator->passes());
+        $this->assertArrayHasKey('payment_method', $validator->errors()->toArray());
+    }
+
+    public function test_validation_fails_when_delivery_disabled()
+    {
+        // Ketika layanan antar dimatikan di settings, delivery ditolak.
+        \App\Models\Setting::setValue(\App\Models\Setting::KEY_DELIVERY_ENABLED, 'false');
+
+        $data = [
+            'customer_name' => 'John Doe',
+            'block_number' => '14',
+            'house_number' => '08',
+            'delivery_type' => 'delivery',
+            'payment_method' => 'qris',
+        ];
+
+        $request = new CheckoutRequest();
+        $request->merge($data);
+
+        $validator = Validator::make($data, $request->rules());
+
+        $this->assertFalse($validator->passes());
+        $this->assertArrayHasKey('delivery_type', $validator->errors()->toArray());
+    }
+
+    public function test_validation_passes_for_delivery_when_enabled()
+    {
+        \App\Models\Setting::setValue(\App\Models\Setting::KEY_DELIVERY_ENABLED, 'true');
+
+        $data = [
+            'customer_name' => 'John Doe',
+            'block_number' => '14',
+            'house_number' => '08',
+            'delivery_type' => 'delivery',
+            'payment_method' => 'qris',
+        ];
+
+        $request = new CheckoutRequest();
+        $request->merge($data);
+
+        $validator = Validator::make($data, $request->rules());
+
+        $this->assertTrue($validator->passes());
     }
 }
