@@ -4,7 +4,9 @@
     $outOfStock = $item->has_units
         ? $item->activeUnits->every(fn($u) => $item->availableForUnit($u->quantity_base) === 0)
         : $item->stock === 0;
-    $lowStock = !$item->has_units && $item->stock > 0 && $item->stock < 5;
+    // Selalu tampilkan pill stok selama item tidak habis; warna kontekstual dari stock_threshold
+    $stockLow   = $item->isStockLow();
+    $stockLabel = $item->has_units ? $item->displayStock() : (string) $item->stock;
 @endphp
 
 <div class="card group relative bg-surface rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-md transition-shadow h-full flex flex-col isolate">
@@ -18,11 +20,12 @@
             </div>
         @endif
 
-        @if($lowStock)
-            <span class="absolute top-2 right-2 z-10 bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm">
-                Sisa {{ $item->stock }}
+        @unless($outOfStock)
+            <span class="absolute top-2 right-2 z-10 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm backdrop-blur-sm
+                {{ $stockLow ? 'bg-amber-100 text-amber-800' : 'bg-white/90 text-text-secondary' }}">
+                Stok {{ $stockLabel }}
             </span>
-        @endif
+        @endunless
 
         @if($item->description)
             <button
